@@ -258,6 +258,8 @@ class ChangelogData(DataContainer):
                 ''
             ]
 
+        cls._normalize(changelog, version_line_idx=version_line_idx)
+
         result = ChangelogData(
             file_helper=FileHelper(
                 filepath=filepath,
@@ -267,6 +269,38 @@ class ChangelogData(DataContainer):
         )
 
         return result
+
+    @classmethod
+    def _normalize(cls, changelog: list[str], *, version_line_idx: int) -> None:
+        """Normalizes changelog entries in place."""
+        prefixes = ('* ', '- ')
+        markers = tuple(f'{marker * 2} ' for marker in cls.change_markers)
+        default = f'{cls.change_marker_default * 2} '
+
+        start = idx = version_line_idx + 1
+        while idx < len(changelog) and not changelog[idx].strip():
+            idx += 1
+
+        if idx == len(changelog) or not changelog[idx].startswith(prefixes):
+            return
+
+        if idx > start:
+            del changelog[start:idx]
+
+        for idx in range(start, len(changelog)):
+            line = changelog[idx]
+
+            if not line.startswith(prefixes):
+                break
+
+            if line.startswith(cls._prefix_change) and line.startswith(markers, 2):
+                continue
+
+            description = line[2:]
+            if not description.startswith(markers):
+                description = f'{default}{description}'
+
+            changelog[idx] = f'{cls._prefix_change}{description}'
 
     def deduce_version_increment(self) -> str:
         """Deduces version increment chunk from a changelog.

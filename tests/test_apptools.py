@@ -365,6 +365,62 @@ def test_changelog_add_change_dedup(in_tmp_path):
     ]
 
 
+def test_changelog_blank_line_and_dash_bullets(in_tmp_path):
+    fchangelog = in_tmp_path / ChangelogData.filename
+    fchangelog.write_text(dedent("""    # dummy changelog
+
+    ### Unreleased
+
+    - Some feature.
+    - Some fix.
+    * ++ Marked feature.
+
+    ### v1.0.0 [2026-01-01]
+    * ** Old change.
+    """))
+
+    data = ChangelogData.get()
+    contents = data.file_helper.contents
+
+    # Blank line dropped, `- ` bullets become `* `, unmarked entries get `**`.
+    assert data.get_changes() == [
+        '* ** Some feature.',
+        '* ** Some fix.',
+        '* ++ Marked feature.',
+    ]
+    assert data.deduce_version_increment() == 'minor'
+
+    data.add_change('+ Another feature')
+    data.version_bump((1, 1, 0))
+    data.write()
+
+    assert contents[2].startswith('### v1.1.0 [')
+    assert contents[3:7] == [
+        '* ++ Another feature',
+        '* ++ Marked feature.',
+        '* ** Some feature.',
+        '* ** Some fix.',
+    ]
+    assert fchangelog.read_text().endswith(dedent("""
+    ### v1.0.0 [2026-01-01]
+    * ** Old change.
+    """))
+
+    # An empty Unreleased keeps its blank line before the next heading.
+    fchangelog.write_text(dedent("""    # dummy changelog
+
+    ### Unreleased
+
+    ### v1.0.0 [2026-01-01]
+    * ** Old change.
+    """))
+    data = ChangelogData.get()
+    contents = data.file_helper.contents
+    assert data.get_changes() == []
+    assert contents[3] == ''
+    assert contents[4].startswith('### v1.0.0')
+
+
 def test_add_change_notifies_pre_staged(in_tmp_path, get_appmaker, caplog):
     get_appmaker()
 
