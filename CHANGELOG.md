@@ -1,6 +1,6 @@
 # makeapp changelog
 
-### Unreleased
+### v2.6.1 [2026-12-19]
 * ** Normalize bogus changelogs.
 
 ### v2.6.0 [2026-11-15]
